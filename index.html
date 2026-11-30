@@ -4,98 +4,94 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SHADOW STRIKE</title>
+  <title>SHADOW STRIKE 3D</title>
   <style>
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      background: #080d18;
+      background: #070b16;
       color: white;
       font-family: Arial, sans-serif;
-      text-align: center;
+      overflow: hidden;
     }
-    header {
-      padding: 20px;
-      background: #111b30;
-      border-bottom: 2px solid #3478ff;
+    #menu {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      background: radial-gradient(circle, #182d50, #070b16);
+      z-index: 5;
     }
     h1 {
-      color: #4c8dff;
-      letter-spacing: 5px;
-      font-size: 38px;
-    }
-    .box {
-      max-width: 700px;
-      margin: 30px auto;
-      padding: 25px;
-      background: #121e33;
-      border-radius: 15px;
+      font-size: clamp(35px, 8vw, 75px);
+      color: #4a91ff;
+      letter-spacing: 8px;
+      text-shadow: 0 0 25px #287bff;
     }
     button {
-      background: #2868f5;
+      background: #287bff;
+      border: none;
       color: white;
-      border: none;
-      padding: 14px 25px;
-      border-radius: 8px;
+      font-size: 20px;
+      padding: 16px 35px;
+      border-radius: 12px;
       cursor: pointer;
-      font-size: 17px;
     }
-    button:hover { background: #4480ff; }
-    input {
-      padding: 12px;
-      border-radius: 8px;
-      border: none;
-      margin: 10px;
-      width: 80%;
-    }
-    #game {
+    #hud {
       display: none;
-      margin: 20px auto;
+      position: absolute;
+      top: 15px;
+      left: 15px;
+      z-index: 2;
+      background: #071323cc;
+      padding: 15px;
+      border-radius: 12px;
     }
-    canvas {
-      width: 100%;
-      max-width: 800px;
-      background: #17243b;
-      border: 2px solid #4268a8;
-      border-radius: 10px;
+    #help {
+      position: absolute;
+      bottom: 12px;
+      left: 0;
+      right: 0;
+      text-align: center;
+      color: #c5d8ff;
+      z-index: 2;
+      pointer-events: none;
     }
-    .teams {
-      display: flex;
+    #gameover {
+      display: none;
+      position: absolute;
+      inset: 0;
+      z-index: 4;
+      background: #050914dd;
+      align-items: center;
       justify-content: center;
-      gap: 20px;
-      font-size: 22px;
-      margin: 20px;
+      flex-direction: column;
     }
-    .blue { color: #48a0ff; }
-    .red { color: #ff5c68; }
   </style>
 </head>
 <body>
-
-<header>
-  <h1>SHADOW STRIKE</h1>
-  <p>Online Multiplayer • Team Arena</p>
-</header>
-
-<div class="box" id="menu">
-  <h2>Join the battle</h2>
-  <p>Speel samen met andere spelers!</p>
-  <input id="room" placeholder="Room code (bijv. SHADOW1)">
-  <br>
-  <button onclick="joinGame()">PLAY NOW</button>
-  <p id="status">Vul een room code in.</p>
-</div>
-
-<div id="game">
-  <div class="teams">
-    <span class="blue">BLUE: <span id="blueScore">0</span></span>
-    <span class="red">RED: <span id="redScore">0</span></span>
+  <div id="menu">
+    <h1>SHADOW STRIKE</h1>
+    <p>3D BOT ARENA</p>
+    <button onclick="startGame()">PLAY</button>
   </div>
-  <canvas id="arena" width="800" height="500"></canvas>
-  <p>Bewegen: WASD of pijltjes • Spatie = actie</p>
-</div>
 
-<script src="/socket.io/socket.io.js"></script>
-<script src="game.js"></script>
+  <div id="hud">
+    <div>⭐ Score: <span id="score">0</span></div>
+    <div>🤖 Bots: <span id="botcount">0</span></div>
+    <div>⏱️ Tijd: <span id="time">120</span></div>
+  </div>
+
+  <div id="help">WASD = bewegen • Pijltjes = bewegen</div>
+
+  <div id="gameover">
+    <h1>GAME OVER</h1>
+    <p>Score: <span id="finalscore">0</span></p>
+    <button onclick="location.reload()">OPNIEUW</button>
+  </div>
+
+  <script type="module" src="game.js"></script>
 </body>
 </html>
