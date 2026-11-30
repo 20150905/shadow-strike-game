@@ -1,0 +1,101 @@
+
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SHADOW STRIKE</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #080d18;
+      color: white;
+      font-family: Arial, sans-serif;
+      text-align: center;
+    }
+    header {
+      padding: 20px;
+      background: #111b30;
+      border-bottom: 2px solid #3478ff;
+    }
+    h1 {
+      color: #4c8dff;
+      letter-spacing: 5px;
+      font-size: 38px;
+    }
+    .box {
+      max-width: 700px;
+      margin: 30px auto;
+      padding: 25px;
+      background: #121e33;
+      border-radius: 15px;
+    }
+    button {
+      background: #2868f5;
+      color: white;
+      border: none;
+      padding: 14px 25px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 17px;
+    }
+    button:hover { background: #4480ff; }
+    input {
+      padding: 12px;
+      border-radius: 8px;
+      border: none;
+      margin: 10px;
+      width: 80%;
+    }
+    #game {
+      display: none;
+      margin: 20px auto;
+    }
+    canvas {
+      width: 100%;
+      max-width: 800px;
+      background: #17243b;
+      border: 2px solid #4268a8;
+      border-radius: 10px;
+    }
+    .teams {
+      display: flex;
+      justify-content: center;
+      gap: 20px;
+      font-size: 22px;
+      margin: 20px;
+    }
+    .blue { color: #48a0ff; }
+    .red { color: #ff5c68; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>SHADOW STRIKE</h1>
+  <p>Online Multiplayer • Team Arena</p>
+</header>
+
+<div class="box" id="menu">
+  <h2>Join the battle</h2>
+  <p>Speel samen met andere spelers!</p>
+  <input id="room" placeholder="Room code (bijv. SHADOW1)">
+  <br>
+  <button onclick="joinGame()">PLAY NOW</button>
+  <p id="status">Vul een room code in.</p>
+</div>
+
+<div id="game">
+  <div class="teams">
+    <span class="blue">BLUE: <span id="blueScore">0</span></span>
+    <span class="red">RED: <span id="redScore">0</span></span>
+  </div>
+  <canvas id="arena" width="800" height="500"></canvas>
+  <p>Bewegen: WASD of pijltjes • Spatie = actie</p>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
