@@ -4,337 +4,312 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SHADOW STRIKE</title>
+<title>SHADOW STRIKE 3D</title>
 <style>
-* { box-sizing: border-box; }
-body {
-  margin: 0;
-  overflow: hidden;
-  font-family: Arial, sans-serif;
-  background: #75c9ed;
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;font-family:Arial;background:#101722}
+#game{width:100vw;height:100vh;display:none}
+#menu{
+position:fixed;inset:0;z-index:5;
+display:flex;flex-direction:column;
+align-items:center;justify-content:center;
+color:white;text-align:center;
+background:linear-gradient(135deg,#101d32,#236078,#17243c)
 }
-#game { width: 100vw; height: 100vh; display: none; }
-#menu {
-  position: fixed;
-  inset: 0;
-  z-index: 5;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  color: white;
-  text-align: center;
-  background: linear-gradient(140deg,#172e67,#1a9fc4,#6c4ac4);
+h1{font-size:clamp(42px,8vw,76px);color:#4de5ff;
+text-shadow:3px 4px #10243b}
+button{
+padding:16px 55px;border:0;border-radius:10px;
+background:#35d5ee;font-size:23px;font-weight:bold;
+cursor:pointer
 }
-h1 {
-  font-size: clamp(42px,8vw,76px);
-  color: #ffe34d;
-  text-shadow: 4px 5px #27345f;
-  margin-bottom: 5px;
+#hud{
+display:none;position:fixed;top:12px;left:12px;
+z-index:3;color:white;background:#101bdfdd;
+padding:14px;border-radius:10px;line-height:1.7
 }
-#menu p { font-size: 19px; }
-button {
-  background: #ffe34d;
-  border: 4px solid white;
-  border-radius: 14px;
-  padding: 16px 55px;
-  font-size: 25px;
-  font-weight: bold;
-  cursor: pointer;
-}
-#hud {
-  display: none;
-  position: fixed;
-  z-index: 3;
-  top: 12px;
-  left: 12px;
-  padding: 13px;
-  color: white;
-  background: #172e67dd;
-  border: 2px solid white;
-  border-radius: 12px;
-  line-height: 1.7;
-}
-#help {
-  position: fixed;
-  display: none;
-  bottom: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: #172e67dd;
-  color: white;
-  padding: 10px 16px;
-  border-radius: 12px;
-  text-align: center;
-  width: max-content;
-  max-width: 95%;
+#help{
+display:none;position:fixed;bottom:12px;left:50%;
+transform:translateX(-50%);background:#101bdfdd;
+color:white;padding:12px;border-radius:10px;
+text-align:center
 }
 </style>
 </head>
 <body>
 
 <div id="menu">
-  <h1>SHADOW STRIKE</h1>
-  <p>ULTIMATE 3D TAG ARENA</p>
-  <p>Ontwijk de bots en verzamel punten!</p>
-  <button id="play">PLAY</button>
-  <p id="error"></p>
+<h1>SHADOW STRIKE</h1>
+<p>REALISTIC 3D CITY ARENA</p>
+<p>Ontwijk de bots en verzamel punten!</p>
+<button id="play">PLAY</button>
+<p id="error"></p>
 </div>
 
 <div id="hud">
-  <b>⭐ SHADOW STRIKE</b><br>
-  <span id="score">Punten: 0</span><br>
-  <span id="time">Tijd: 120</span><br>
-  <span>🔵 Jij &nbsp; 🔴 Bots</span>
+<b>SHADOW STRIKE</b><br>
+<span id="score">Punten: 0</span><br>
+<span id="time">Tijd: 120</span>
 </div>
-
-<div id="help">Bewegen: WASD of pijltjestoetsen</div>
+<div id="help">WASD of pijltjestoetsen om te bewegen</div>
 <div id="game"></div>
 
 <script type="module">
 import * as THREE from
 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 
-const menu = document.getElementById('menu');
-const game = document.getElementById('game');
-const hud = document.getElementById('hud');
-const help = document.getElementById('help');
-const errorText = document.getElementById('error');
+const game=document.getElementById('game');
+const menu=document.getElementById('menu');
+const play=document.getElementById('play');
+const error=document.getElementById('error');
 
-let scene, camera, renderer, player;
-let bots = [];
-let keys = {};
-let score = 0;
-let timeLeft = 120;
-let started = false;
-let lastSecond = 0;
+let scene,camera,renderer,player;
+let bots=[],keys={};
+let score=0,timeLeft=120,started=false,lastSecond=0;
 
-document.getElementById('play').addEventListener('click', startGame);
-
-function character(color) {
-  const group = new THREE.Group();
-
-  const material = new THREE.MeshStandardMaterial({
-    color: color,
-    roughness: 0.8
-  });
-
-  const body = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.48, 0.75, 4, 8),
-    material
-  );
-  body.position.y = 0.95;
-  group.add(body);
-
-  const head = new THREE.Mesh(
-    new THREE.SphereGeometry(0.37, 16, 16),
-    new THREE.MeshStandardMaterial({ color: 0xffd0a0 })
-  );
-  head.position.y = 1.8;
-  group.add(head);
-
-  const hat = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.4,0.4,0.16,12),
-    new THREE.MeshStandardMaterial({color:0xffd52a})
-  );
-  hat.position.y = 2.12;
-  group.add(hat);
-
-  // Kleurrijke energie-tag als fantasie-accessoire
-  const tag = new THREE.Mesh(
-    new THREE.BoxGeometry(0.22,0.42,0.22),
-    new THREE.MeshStandardMaterial({
-      color: 0x54f5ff,
-      emissive: 0x087caa
-    })
-  );
-  tag.position.set(0.48,1.15,0);
-  group.add(tag);
-
-  return group;
+function material(color){
+return new THREE.MeshStandardMaterial({color,roughness:.8});
 }
 
-function building(x,z,color,w=3,h=3,d=3) {
-  const mesh = new THREE.Mesh(
-    new THREE.BoxGeometry(w,h,d),
-    new THREE.MeshStandardMaterial({color})
-  );
-  mesh.position.set(x,h/2,z);
-  scene.add(mesh);
+function human(shirtColor,pantsColor,skinColor=0xd7a47e){
+const person=new THREE.Group();
 
-  const roof = new THREE.Mesh(
-    new THREE.BoxGeometry(w+0.25,0.25,d+0.25),
-    new THREE.MeshStandardMaterial({color:0xffd34d})
-  );
-  roof.position.set(x,h+0.1,z);
-  scene.add(roof);
+const shirt=material(shirtColor);
+const pants=material(pantsColor);
+const skin=material(skinColor);
+const shoes=material(0x20232b);
+
+// Lichaam
+const torso=new THREE.Mesh(
+new THREE.CapsuleGeometry(.34,.65,6,12),shirt);
+torso.position.y=1.35;
+person.add(torso);
+
+// Hoofd
+const head=new THREE.Mesh(
+new THREE.SphereGeometry(.27,24,24),skin);
+head.position.y=2.05;
+head.scale.set(.85,1.15,.9);
+person.add(head);
+
+// Haar
+const hair=new THREE.Mesh(
+new THREE.SphereGeometry(.28,20,12),
+material(0x30231c));
+hair.position.set(0,2.24,0);
+hair.scale.set(1,.55,1);
+person.add(hair);
+
+// Armen
+for(const side of [-1,1]){
+const arm=new THREE.Mesh(
+new THREE.CapsuleGeometry(.105,.55,5,10),shirt);
+arm.position.set(side*.43,1.35,0);
+arm.rotation.z=side*-.12;
+person.add(arm);
+
+const hand=new THREE.Mesh(
+new THREE.SphereGeometry(.12,12,12),skin);
+hand.position.set(side*.45,.98,0);
+person.add(hand);
+
+// Benen
+const leg=new THREE.Mesh(
+new THREE.CapsuleGeometry(.14,.55,5,10),pants);
+leg.position.set(side*.17,.53,0);
+person.add(leg);
+
+const shoe=new THREE.Mesh(
+new THREE.BoxGeometry(.27,.16,.42),shoes);
+shoe.position.set(side*.17,.13,.07);
+person.add(shoe);
+}
+return person;
 }
 
-function createGame() {
-  scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x75c9ed);
-  scene.fog = new THREE.Fog(0x75c9ed,35,85);
+function building(x,z,w,h,d,color){
+const building=new THREE.Mesh(
+new THREE.BoxGeometry(w,h,d),material(color));
+building.position.set(x,h/2,z);
+scene.add(building);
 
-  camera = new THREE.PerspectiveCamera(
-    65, window.innerWidth/window.innerHeight,0.1,200
-  );
-
-  renderer = new THREE.WebGLRenderer({antialias:true});
-  renderer.setSize(window.innerWidth,window.innerHeight);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
-  game.appendChild(renderer.domElement);
-
-  scene.add(new THREE.HemisphereLight(0xffffff,0x557755,2));
-
-  const sun = new THREE.DirectionalLight(0xffffff,2);
-  sun.position.set(10,20,10);
-  scene.add(sun);
-
-  const ground = new THREE.Mesh(
-    new THREE.BoxGeometry(70,1,70),
-    new THREE.MeshStandardMaterial({color:0x62b95a})
-  );
-  ground.position.y=-0.5;
-  scene.add(ground);
-
-  const grid = new THREE.GridHelper(70,35,0x438a48,0x70bb65);
-  grid.position.y=0.02;
-  scene.add(grid);
-
-  // Kleurrijke arena
-  building(-8,-8,0x3976bd,5,5,5);
-  building(8,-9,0xc45d87,5,4,5);
-  building(-9,8,0xe6a13d,5,3,5);
-  building(9,8,0x805ac6,5,5,5);
-  building(0,-14,0x4c9eac,7,3,3);
-  building(0,14,0xd66a48,7,3,3);
-
-  // Bomen
-  for(let i=0;i<12;i++){
-    const x=Math.random()*48-24;
-    const z=Math.random()*48-24;
-    const trunk=new THREE.Mesh(
-      new THREE.CylinderGeometry(.2,.3,1.5,8),
-      new THREE.MeshStandardMaterial({color:0x81502b})
-    );
-    trunk.position.set(x,.75,z);
-    scene.add(trunk);
-
-    const leaves=new THREE.Mesh(
-      new THREE.SphereGeometry(1.1,10,10),
-      new THREE.MeshStandardMaterial({color:0x23964e})
-    );
-    leaves.position.set(x,2,z);
-    scene.add(leaves);
-  }
-
-  player=character(0x168cff);
-  scene.add(player);
-
-  bots=[];
-  for(let i=0;i<5;i++){
-    const bot=character([0xf04c56,0xb64cdd,0xff963d][i%3]);
-    bot.position.set(Math.random()*16-8,0,Math.random()*16-8);
-    scene.add(bot);
-    bots.push(bot);
-  }
-
-  camera.position.set(0,9,13);
-  camera.lookAt(0,0,0);
-
-  window.addEventListener('keydown',keyDown);
-  window.addEventListener('keyup',keyUp);
-  window.addEventListener('resize',resize);
+const windows=material(0x85c9db);
+for(let y=1.3;y<h-1;y+=1.5){
+for(let xOffset=-w/2+.7;xOffset<w/2-.4;xOffset+=1.2){
+const windowMesh=new THREE.Mesh(
+new THREE.BoxGeometry(.55,.65,.06),windows);
+windowMesh.position.set(x+xOffset,y,z-d/2-.04);
+scene.add(windowMesh);
+}
+}
 }
 
-function keyDown(e){
-  keys[e.key.toLowerCase()]=true;
+function createGame(){
+scene=new THREE.Scene();
+scene.background=new THREE.Color(0x8db8d0);
+scene.fog=new THREE.Fog(0x8db8d0,35,100);
+
+camera=new THREE.PerspectiveCamera(
+65,innerWidth/innerHeight,.1,300);
+
+renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;
+game.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x596777,2));
+
+const sun=new THREE.DirectionalLight(0xffffff,2.5);
+sun.position.set(20,30,10);
+sun.castShadow=true;
+scene.add(sun);
+
+// Stadsvloer en straat
+const ground=new THREE.Mesh(
+new THREE.PlaneGeometry(120,120),
+material(0x61745d));
+ground.rotation.x=-Math.PI/2;
+ground.position.y=-.05;
+scene.add(ground);
+
+const road=new THREE.Mesh(
+new THREE.PlaneGeometry(18,100),
+material(0x343b43));
+road.rotation.x=-Math.PI/2;
+road.position.y=.01;
+scene.add(road);
+
+// Wegmarkeringen
+for(let z=-45;z<50;z+=7){
+const line=new THREE.Mesh(
+new THREE.PlaneGeometry(.2,3),
+material(0xffffff));
+line.rotation.x=-Math.PI/2;
+line.position.set(0,.03,z);
+scene.add(line);
 }
-function keyUp(e){
-  keys[e.key.toLowerCase()]=false;
+
+// Gebouwen rondom de arena
+building(-15,-12,9,13,9,0x788b9b);
+building(15,-13,10,17,9,0x9a8274);
+building(-17,10,9,12,10,0x687d91);
+building(17,12,10,15,10,0x827a91);
+building(-28,0,9,19,12,0x9b9b91);
+building(28,0,9,14,12,0x718a9c);
+building(0,-29,13,12,8,0x827b72);
+
+player=human(0x1675d1,0x202c42);
+scene.add(player);
+
+bots=[];
+const colors=[
+[0xb83232,0x252525],
+[0x268e60,0x222b37],
+[0x8c4cc2,0x343434],
+[0xc28b2e,0x343434],
+[0xeeeeee,0x26374c]
+];
+
+for(let i=0;i<5;i++){
+const bot=human(colors[i][0],colors[i][1]);
+bot.position.set(Math.random()*18-9,0,Math.random()*18-9);
+scene.add(bot);
+bots.push(bot);
 }
+
+camera.position.set(0,7,12);
+camera.lookAt(0,1,0);
+
+addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+addEventListener('resize',resize);
+}
+
 function resize(){
-  if(!camera || !renderer) return;
-  camera.aspect=window.innerWidth/window.innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth,window.innerHeight);
+if(!camera||!renderer)return;
+camera.aspect=innerWidth/innerHeight;
+camera.updateProjectionMatrix();
+renderer.setSize(innerWidth,innerHeight);
 }
 
-function startGame(){
-  if(started) return;
-  document.getElementById('play').disabled=true;
-  try {
-    createGame();
-    started=true;
-    menu.style.display='none';
-    game.style.display='block';
-    hud.style.display='block';
-    help.style.display='block';
-    animate();
-  } catch(e) {
-    document.getElementById('play').disabled=false;
-    errorText.textContent='Startfout: '+e.message;
-  }
+function start(){
+if(started)return;
+play.disabled=true;
+error.textContent='Game wordt geladen...';
+try{
+createGame();
+started=true;
+menu.style.display='none';
+game.style.display='block';
+document.getElementById('hud').style.display='block';
+document.getElementById('help').style.display='block';
+animate();
+}catch(e){
+started=false;
+play.disabled=false;
+error.textContent='Fout: '+e.message;
+}
 }
 
 function animate(now=0){
-  if(!started) return;
-  requestAnimationFrame(animate);
+if(!started)return;
+requestAnimationFrame(animate);
 
-  const speed=0.16;
-  if(keys.w || keys.arrowup) player.position.z-=speed;
-  if(keys.s || keys.arrowdown) player.position.z+=speed;
-  if(keys.a || keys.arrowleft) player.position.x-=speed;
-  if(keys.d || keys.arrowright) player.position.x+=speed;
+const speed=.13;
+if(keys.w||keys.arrowup)player.position.z-=speed;
+if(keys.s||keys.arrowdown)player.position.z+=speed;
+if(keys.a||keys.arrowleft)player.position.x-=speed;
+if(keys.d||keys.arrowright)player.position.x+=speed;
 
-  player.position.x=THREE.MathUtils.clamp(player.position.x,-30,30);
-  player.position.z=THREE.MathUtils.clamp(player.position.z,-30,30);
+player.position.x=THREE.MathUtils.clamp(player.position.x,-24,24);
+player.position.z=THREE.MathUtils.clamp(player.position.z,-24,24);
 
-  for(const bot of bots){
-    const direction=new THREE.Vector3(
-      player.position.x-bot.position.x,
-      0,
-      player.position.z-bot.position.z
-    );
+for(const bot of bots){
+const dir=new THREE.Vector3(
+player.position.x-bot.position.x,0,
+player.position.z-bot.position.z);
 
-    if(direction.length()>0.01){
-      direction.normalize();
-      bot.position.addScaledVector(direction,0.035);
-      bot.rotation.y=Math.atan2(direction.x,direction.z);
-    }
-
-    if(bot.position.distanceTo(player.position)<1.25){
-      score++;
-      document.getElementById('score').textContent='Punten: '+score;
-      bot.position.set(Math.random()*40-20,0,Math.random()*40-20);
-    }
-  }
-
-  if(now-lastSecond>1000){
-    timeLeft--;
-    lastSecond=now;
-    document.getElementById('time').textContent='Tijd: '+timeLeft;
-  }
-
-  if(timeLeft<=0){
-    started=false;
-    menu.style.display='flex';
-    game.style.display='none';
-    hud.style.display='none';
-    help.style.display='none';
-    document.querySelector('#menu h1').textContent='GAME OVER!';
-    document.querySelector('#menu p').textContent='Jouw score: '+score;
-    document.getElementById('play').textContent='OPNIEUW';
-    document.getElementById('play').disabled=false;
-    return;
-  }
-
-  camera.position.x=player.position.x;
-  camera.position.z=player.position.z+13;
-  camera.lookAt(player.position.x,0,player.position.z);
-
-  renderer.render(scene,camera);
+if(dir.length()>.01){
+dir.normalize();
+bot.position.addScaledVector(dir,.025);
+bot.rotation.y=Math.atan2(dir.x,dir.z);
 }
+
+if(bot.position.distanceTo(player.position)<1.15){
+score++;
+document.getElementById('score').textContent='Punten: '+score;
+bot.position.set(Math.random()*38-19,0,Math.random()*38-19);
+}
+}
+
+if(now-lastSecond>1000){
+timeLeft--;
+lastSecond=now;
+document.getElementById('time').textContent='Tijd: '+timeLeft;
+}
+
+camera.position.x=player.position.x;
+camera.position.z=player.position.z+12;
+camera.position.y=player.position.y+7;
+camera.lookAt(player.position.x,1,player.position.z);
+
+renderer.render(scene,camera);
+
+if(timeLeft<=0){
+started=false;
+menu.style.display='flex';
+game.style.display='none';
+document.getElementById('hud').style.display='none';
+document.getElementById('help').style.display='none';
+document.querySelector('#menu h1').textContent='GAME OVER';
+document.querySelector('#menu p').textContent='Jouw score: '+score;
+play.textContent='OPNIEUW';
+play.disabled=false;
+}
+}
+
+play.addEventListener('click',start);
 </script>
 </body>
 </html>
