@@ -1,226 +1,277 @@
 
-const canvas = document.getElementById("arena");
-const ctx = canvas.getContext("2d");
+import * as THREE from
+  "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js";
 
-const menu = document.getElementById("menu");
-const game = document.getElementById("game");
-const statusText = document.getElementById("status");
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x07111f);
+scene.fog = new THREE.Fog(0x07111f, 35, 100);
 
-let keys = {};
+const camera = new THREE.PerspectiveCamera(
+  70, window.innerWidth / window.innerHeight, 0.1, 200
+);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+document.body.appendChild(renderer.domElement);
+renderer.domElement.style.position = "fixed";
+renderer.domElement.style.inset = "0";
+renderer.domElement.style.zIndex = "0";
+
+// Licht
+scene.add(new THREE.HemisphereLight(0x9bc7ff, 0x182030, 2));
+
+const light = new THREE.DirectionalLight(0xffffff, 3);
+light.position.set(10, 20, 10);
+light.castShadow = true;
+scene.add(light);
+
+// Arena vloer
+const floor = new THREE.Mesh(
+  new THREE.BoxGeometry(50, 1, 50),
+  new THREE.MeshStandardMaterial({ color: 0x15243a })
+);
+floor.position.y = -0.5;
+floor.receiveShadow = true;
+scene.add(floor);
+
+// Grid
+const grid = new THREE.GridHelper(50, 50, 0x367bff, 0x263850);
+grid.position.y = 0.02;
+scene.add(grid);
+
+// Arena muren
+function wall(x, y, z, w, h, d) {
+  const mesh = new THREE.Mesh(
+    new THREE.BoxGeometry(w, h, d),
+    new THREE.MeshStandardMaterial({
+      color: 0x263e62,
+      emissive: 0x10254a
+    })
+  );
+  mesh.position.set(x, y, z);
+  scene.add(mesh);
+}
+
+wall(0, 2, -25, 50, 4, 1);
+wall(0, 2, 25, 50, 4, 1);
+wall(-25, 2, 0, 1, 4, 50);
+wall(25, 2, 0, 1, 4, 50);
+
+// Obstakels
+for (let i = 0; i < 12; i++) {
+  const block = new THREE.Mesh(
+    new THREE.BoxGeometry(2, 2 + Math.random() * 3, 2),
+    new THREE.MeshStandardMaterial({
+      color: 0x354a68
+    })
+  );
+  block.position.set(
+    Math.random() * 36 - 18,
+    block.geometry.parameters.height / 2,
+    Math.random() * 36 - 18
+  );
+  scene.add(block);
+}
+
+// Personage maken
+function createCharacter(color) {
+  const group = new THREE.Group();
+
+  const body = new THREE.Mesh(
+    new THREE.CapsuleGeometry(0.6, 1.2, 4, 8),
+    new THREE.MeshStandardMaterial({
+      color,
+      emissive: color,
+      emissiveIntensity: 0.15
+    })
+  );
+  body.position.y = 1.2;
+  body.castShadow = true;
+  group.add(body);
+
+  const head = new THREE.Mesh(
+    new THREE.SphereGeometry(0.4, 16, 16),
+    new THREE.MeshStandardMaterial({ color: 0xe0eaff })
+  );
+  head.position.y = 2.25;
+  group.add(head);
+
+  return group;
+}
+
+// Jij
+const player = createCharacter(0x3185ff);
+player.position.set(0, 0, 0);
+scene.add(player);
+
+// Bots
+const bots = [];
+const BOT_COUNT = 9;
+
+for (let i = 0; i < BOT_COUNT; i++) {
+  const bot = createCharacter(0xff4558);
+
+  bot.position.set(
+    Math.random() * 35 - 17,
+    0,
+    Math.random() * 35 - 17
+  );
+
+  scene.add(bot);
+
+  bots.push({
+    mesh: bot,
+    direction: Math.random() * Math.PI * 2,
+    timer: 0,
+    speed: 2 + Math.random() * 1.2
+  });
+}
+
+// Besturing
+const keys = {};
 let playing = false;
 let score = 0;
 let timeLeft = 120;
-let bots = [];
-let player;
+let lastTime = 0;
 
-const TOTAL_PLAYERS = 10;
+window.addEventListener("keydown", e => {
+  keys[e.key.toLowerCase()] = true;
+});
+window.addEventListener("keyup", e => {
+  keys[e.key.toLowerCase()] = false;
+});
 
-function createPlayer() {
-  return {
-    x: 400,
-    y: 250,
-    radius: 15,
-    speed: 4,
-    color: "#3987ff",
-    points: 0
-  };
-}
+function movePlayer(dt) {
+  let dx = 0;
+  let dz = 0;
 
-function createBot(i) {
-  return {
-    x: 80 + Math.random() * 640,
-    y: 80 + Math.random() * 340,
-    radius: 14,
-    speed: 1.2 + Math.random() * 1.2,
-    color: "#ff4545",
-    direction: Math.random() * Math.PI * 2,
-    turnTimer: 0,
-    id: i
-  };
-}
+  if (keys["w"] || keys["arrowup"]) dz -= 1;
+  if (keys["s"] || keys["arrowdown"]) dz += 1;
+  if (keys["a"] || keys["arrowleft"]) dx -= 1;
+  if (keys["d"] || keys["arrowright"]) dx += 1;
 
-function startGame() {
-  player = createPlayer();
-  bots = [];
+  const len = Math.hypot(dx, dz);
+  if (len > 0) {
+    dx /= len;
+    dz /= len;
 
-  // Bots vullen de arena tot 10 spelers
-  for (let i = 0; i < TOTAL_PLAYERS - 1; i++) {
-    bots.push(createBot(i));
+    player.position.x += dx * 9 * dt;
+    player.position.z += dz * 9 * dt;
+    player.rotation.y = Math.atan2(dx, dz);
   }
 
+  player.position.x = THREE.MathUtils.clamp(player.position.x, -22, 22);
+  player.position.z = THREE.MathUtils.clamp(player.position.z, -22, 22);
+}
+
+// Bots bewegen
+function moveBots(dt) {
+  bots.forEach(bot => {
+    bot.timer -= dt;
+
+    if (bot.timer <= 0) {
+      bot.direction = Math.random() * Math.PI * 2;
+      bot.timer = 1 + Math.random() * 3;
+    }
+
+    bot.mesh.position.x += Math.sin(bot.direction) * bot.speed * dt;
+    bot.mesh.position.z += Math.cos(bot.direction) * bot.speed * dt;
+
+    if (Math.abs(bot.mesh.position.x) > 22 ||
+        Math.abs(bot.mesh.position.z) > 22) {
+      bot.direction += Math.PI;
+    }
+
+    bot.mesh.position.x = THREE.MathUtils.clamp(bot.mesh.position.x, -22, 22);
+    bot.mesh.position.z = THREE.MathUtils.clamp(bot.mesh.position.z, -22, 22);
+  });
+}
+
+// Camera achter speler
+function updateCamera() {
+  const target = new THREE.Vector3(
+    player.position.x,
+    player.position.y + 1,
+    player.position.z
+  );
+
+  const desired = new THREE.Vector3(
+    player.position.x,
+    8,
+    player.position.z + 11
+  );
+
+  camera.position.lerp(desired, 0.08);
+  camera.lookAt(target);
+}
+
+// Bots aanraken = punt
+function checkTags() {
+  bots.forEach(bot => {
+    const distance = player.position.distanceTo(bot.mesh.position);
+
+    if (distance < 1.8) {
+      score++;
+      document.getElementById("score").textContent = score;
+
+      bot.mesh.position.set(
+        Math.random() * 36 - 18,
+        0,
+        Math.random() * 36 - 18
+      );
+    }
+  });
+}
+
+// Game starten
+window.startGame = function() {
   score = 0;
   timeLeft = 120;
   playing = true;
 
-  menu.style.display = "none";
-  game.style.display = "block";
+  document.getElementById("menu").style.display = "none";
+  document.getElementById("hud").style.display = "block";
+  document.getElementById("botcount").textContent = bots.length;
+  document.getElementById("score").textContent = "0";
+  lastTime = performance.now();
 
-  draw();
-  countdown();
-}
+  animate();
+};
 
-function joinGame() {
-  startGame();
-}
-
-function countdown() {
+// Game loop
+function animate(now = performance.now()) {
   if (!playing) return;
+
+  const dt = Math.min((now - lastTime) / 1000, 0.05);
+  lastTime = now;
+
+  movePlayer(dt);
+  moveBots(dt);
+  checkTags();
+  updateCamera();
+
+  timeLeft -= dt;
+  document.getElementById("time").textContent = Math.ceil(timeLeft);
+
+  renderer.render(scene, camera);
 
   if (timeLeft <= 0) {
     playing = false;
-    alert("Game over! Score: " + score);
-    menu.style.display = "block";
-    game.style.display = "none";
-    if (statusText) statusText.textContent = "Je score: " + score;
+    document.getElementById("finalscore").textContent = score;
+    document.getElementById("gameover").style.display = "flex";
     return;
   }
 
-  timeLeft--;
-  setTimeout(countdown, 1000);
+  requestAnimationFrame(animate);
 }
 
-function movePlayer() {
-  if (keys["w"] || keys["ArrowUp"]) player.y -= player.speed;
-  if (keys["s"] || keys["ArrowDown"]) player.y += player.speed;
-  if (keys["a"] || keys["ArrowLeft"]) player.x -= player.speed;
-  if (keys["d"] || keys["ArrowRight"]) player.x += player.speed;
-
-  player.x = Math.max(20, Math.min(canvas.width - 20, player.x));
-  player.y = Math.max(20, Math.min(canvas.height - 20, player.y));
-}
-
-function moveBots() {
-  bots.forEach(bot => {
-    bot.turnTimer--;
-
-    // Bots kiezen af en toe een andere richting
-    if (bot.turnTimer <= 0) {
-      bot.direction += (Math.random() - 0.5) * 2;
-      bot.turnTimer = 30 + Math.random() * 60;
-    }
-
-    // Bots bewegen richting de speler
-    const dx = player.x - bot.x;
-    const dy = player.y - bot.y;
-    const distance = Math.sqrt(dx * dx + dy * dy);
-
-    if (distance < 220 && distance > 0) {
-      bot.direction = Math.atan2(dy, dx);
-    }
-
-    bot.x += Math.cos(bot.direction) * bot.speed;
-    bot.y += Math.sin(bot.direction) * bot.speed;
-
-    // Bots keren om bij de rand
-    if (bot.x < 20 || bot.x > canvas.width - 20) {
-      bot.direction = Math.PI - bot.direction;
-    }
-
-    if (bot.y < 20 || bot.y > canvas.height - 20) {
-      bot.direction = -bot.direction;
-    }
-
-    bot.x = Math.max(20, Math.min(canvas.width - 20, bot.x));
-    bot.y = Math.max(20, Math.min(canvas.height - 20, bot.y));
-  });
-}
-
-function checkTag() {
-  bots.forEach(bot => {
-    const dx = player.x - bot.x;
-    const dy = player.y - bot.y;
-    const distance = Math.sqrt(dx * dx + dy * dy);
-
-    if (distance < player.radius + bot.radius) {
-      score++;
-      player.x = 400;
-      player.y = 250;
-
-      bot.x = 60 + Math.random() * 680;
-      bot.y = 60 + Math.random() * 380;
-    }
-  });
-}
-
-function drawArena() {
-  ctx.fillStyle = "#101a2b";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-  // Grid
-  ctx.strokeStyle = "#1d2c43";
-  ctx.lineWidth = 1;
-
-  for (let x = 0; x < canvas.width; x += 40) {
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, canvas.height);
-    ctx.stroke();
-  }
-
-  for (let y = 0; y < canvas.height; y += 40) {
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(canvas.width, y);
-    ctx.stroke();
-  }
-
-  // Arena border
-  ctx.strokeStyle = "#4185ff";
-  ctx.lineWidth = 4;
-  ctx.strokeRect(4, 4, canvas.width - 8, canvas.height - 8);
-}
-
-function drawCharacter(entity, label) {
-  ctx.beginPath();
-  ctx.fillStyle = entity.color;
-  ctx.shadowColor = entity.color;
-  ctx.shadowBlur = 12;
-  ctx.arc(entity.x, entity.y, entity.radius, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.shadowBlur = 0;
-
-  ctx.fillStyle = "white";
-  ctx.font = "12px Arial";
-  ctx.textAlign = "center";
-  ctx.fillText(label, entity.x, entity.y - 22);
-}
-
-function drawHUD() {
-  ctx.fillStyle = "white";
-  ctx.textAlign = "left";
-  ctx.font = "20px Arial";
-  ctx.fillText("Score: " + score, 18, 30);
-  ctx.fillText("Tijd: " + timeLeft, 18, 58);
-  ctx.fillText("Bots: " + bots.length, 18, 86);
-}
-
-function draw() {
-  if (!playing) return;
-
-  movePlayer();
-  moveBots();
-  checkTag();
-
-  drawArena();
-
-  bots.forEach((bot, i) => {
-    drawCharacter(bot, "BOT " + (i + 1));
-  });
-
-  drawCharacter(player, "YOU");
-  drawHUD();
-
-  requestAnimationFrame(draw);
-}
-
-document.addEventListener("keydown", e => {
-  keys[e.key] = true;
-
-  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)) {
-    e.preventDefault();
-  }
+// Scherm aanpassen
+window.addEventListener("resize", () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-document.addEventListener("keyup", e => {
-  keys[e.key] = false;
-});
+renderer.render(scene, camera);
