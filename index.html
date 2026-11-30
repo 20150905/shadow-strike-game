@@ -7,628 +7,384 @@
 <title>SHADOW STRIKE</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;overflow:hidden;font-family:Arial;background:#111;color:white}
-#startScreen{position:fixed;inset:0;z-index:10;background:linear-gradient(135deg,#080b18,#293951);display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
-h1{font-size:clamp(38px,8vw,70px);color:#ff4545;margin:10px}
-button{background:#e83232;color:white;border:0;padding:16px 42px;font-size:22px;border-radius:9px;cursor:pointer}
-#credits{position:absolute;bottom:22px;line-height:1.8}
-#hud{display:none;position:fixed;top:12px;left:12px;background:#000a;padding:12px;border-radius:8px;line-height:1.6}
-#message{position:fixed;bottom:25px;left:0;right:0;text-align:center;text-shadow:0 2px 4px black;font-size:18px}
+body{margin:0;overflow:hidden;background:#111;font-family:Arial;color:white}
+canvas{display:block}
+#startScreen{
+ position:fixed;inset:0;z-index:10;
+ display:flex;flex-direction:column;
+ align-items:center;justify-content:center;
+ background:linear-gradient(#101827dd,#050505ee);
+ text-align:center
+}
+h1{font-size:clamp(42px,8vw,82px);margin:0 0 15px;color:#ff4545}
+button{padding:16px 35px;font-size:22px;font-weight:bold;
+ background:#e52d2d;color:white;border:0;border-radius:8px;cursor:pointer}
+#credits{margin-top:30px;line-height:1.7;color:#ddd}
+#hud{position:fixed;top:12px;left:12px;z-index:2;
+ background:#000b;padding:12px;border-radius:8px;display:none}
+#help{position:fixed;bottom:12px;left:12px;z-index:2;
+ background:#000b;padding:10px;border-radius:8px;display:none}
+#message{position:fixed;top:15px;left:50%;transform:translateX(-50%);
+ background:#000b;padding:10px 18px;border-radius:8px;display:none;z-index:3}
 </style>
 </head>
 <body>
 
 <div id="startScreen">
-<h1>SHADOW STRIKE</h1>
-<p>Welkom in de stad. Ben jij klaar voor de strijd?</p>
-<button id="startBtn">START GAME</button>
-<div id="credits">Jill heeft dit gemaakt<br>Codes gemaakt door Aaryan</div>
+ <h1>SHADOW STRIKE</h1>
+ <p>Welkom in de stad. Ben jij klaar voor de strijd?</p>
+ <button id="startBtn">START GAME</button>
+ <div id="credits">Jill heeft dit gemaakt<br>Codes gemaakt door Aaryan</div>
 </div>
 
-<div id="hud">
-<b>SHADOW STRIKE</b><br>
-⬆️⬇️⬅️➡️ of WASD = bewegen<br>
-SHIFT = rennen<br>
-E = auto / huis gebruiken<br>
-F = kungfu-schop<br>
-Muis = camera draaien
+<div id="hud">SHADOW STRIKE</div>
+<div id="help">
+ Pijltjes / WASD = bewegen<br>
+ Shift = rennen<br>
+ E = auto instappen / uitstappen<br>
+ F = kungfu-trap<br>
+ Muis = camera draaien
 </div>
-<div id="message">Klik op START GAME</div>
+<div id="message"></div>
 
 <script type="module">
-import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 
-const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x91b9d5);
-scene.fog=new THREE.Fog(0x91b9d5,65,260);
+// SCÈNE
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x91b9d8);
+scene.fog = new THREE.Fog(0x91b9d8, 70, 260);
 
-const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,600);
-const renderer=new THREE.WebGLRenderer({antialias:true});
+const camera = new THREE.PerspectiveCamera(70, innerWidth/innerHeight, .1, 600);
+const renderer = new THREE.WebGLRenderer({antialias:true});
 renderer.setSize(innerWidth,innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-renderer.shadowMap.enabled=true;
+renderer.shadowMap.enabled = true;
 document.body.appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xffffff,0x59634a,2));
-const sun=new THREE.DirectionalLight(0xffffff,2);
-sun.position.set(35,65,25);
-sun.castShadow=true;
+scene.add(new THREE.HemisphereLight(0xffffff,0x555566,2));
+const sun = new THREE.DirectionalLight(0xffffff,2);
+sun.position.set(40,70,30);
+sun.castShadow = true;
 scene.add(sun);
 
-const mat=color=>new THREE.MeshStandardMaterial({color});
+const material = color => new THREE.MeshStandardMaterial({color});
+const ground = new THREE.Mesh(
+ new THREE.PlaneGeometry(500,700),
+ material(0x477b42)
+);
+ground.rotation.x=-Math.PI/2;
+ground.position.y=-.1;
+scene.add(ground);
 
-function cube(x,y,z,w,h,d,color,parent=scene){
- const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color));
- m.position.set(x,y,z);
- m.castShadow=true;
- m.receiveShadow=true;
- parent.add(m);
- return m;
+// WEGEN
+function makeRoad(x,z,width,depth){
+ const road = new THREE.Mesh(
+  new THREE.PlaneGeometry(width,depth),
+  material(0x303238)
+ );
+ road.rotation.x=-Math.PI/2;
+ road.position.set(x,0,z);
+ scene.add(road);
+}
+makeRoad(0,0,20,650);
+makeRoad(-65,0,14,650);
+makeRoad(65,0,14,650);
+
+for(let z=-320;z<350;z+=12){
+ const line=new THREE.Mesh(
+  new THREE.BoxGeometry(.2,.03,5),
+  material(0xffffff)
+ );
+ line.position.set(0,.02,z);
+ scene.add(line);
 }
 
-// Stad en weg
-cube(0,-.55,0,500,1,600,0x4a8145);
-cube(0,.02,0,14,.12,600,0x303238);
+// GEBOUWEN
+const buildings=[];
+function building(x,z){
+ const group=new THREE.Group();
+ const w=7+Math.random()*4;
+ const h=6+Math.random()*12;
+ const d=9;
+ const colors=[0xb9a18b,0xc3c5c6,0x999eaa,0xd1b78f];
+ const wall=new THREE.Mesh(
+  new THREE.BoxGeometry(w,h,d),
+  material(colors[Math.floor(Math.random()*colors.length)])
+ );
+ wall.position.y=h/2;
+ wall.castShadow=true;
+ group.add(wall);
 
-for(let z=-290;z<300;z+=13)
- cube(0,.1,z,.2,.04,5,0xffffff);
+ const roof=new THREE.Mesh(
+  new THREE.BoxGeometry(w+.4,.5,d+.4),
+  material(0x45434b)
+ );
+ roof.position.y=h+.25;
+ group.add(roof);
 
-for(const side of [-1,1])
- cube(side*8.5,.1,0,2,.2,600,0x999999);
-
-// Huizen
-const houses=[];
-for(let z=-250;z<=250;z+=22){
- for(const side of [-1,1]){
-  const x=side*19;
-  const colors=[0xc9a27c,0xb6b8bd,0xb4a0a0,0xd1c9ad];
-  const color=colors[Math.floor(Math.random()*colors.length)];
-
-  const outside=new THREE.Group();
-  scene.add(outside);
-
-  cube(x,3,z,12,6,13,color,outside);
-  cube(x,6.3,z,13,1,14,0x49434a,outside);
-
-  for(const dz of [-3,3]){
-   cube(x+side*6.08,3.8,z+dz,.08,2,2,0x8dd5eb,outside);
+ for(let y=2;y<h-1;y+=2.5){
+  for(let xx=-w/2+1;xx<w/2;xx+=2){
+   const window=new THREE.Mesh(
+    new THREE.BoxGeometry(.9,1,.08),
+    material(0x79c4df)
+   );
+   window.position.set(xx,y,d/2+.05);
+   group.add(window);
   }
-
-  cube(x-side*6.08,1.3,z,.08,2.5,1.5,0x56372b,outside);
-
-  const inside=new THREE.Group();
-  scene.add(inside);
-  cube(0,-.1,0,10,.2,11,0x9b8064,inside);
-  cube(0,3,-5.4,10,6,.2,0xe5dfd3,inside);
-  cube(-5,3,0,.2,6,11,0xe5dfd3,inside);
-  cube(5,3,0,.2,6,11,0xe5dfd3,inside);
-  cube(0,3,5.4,10,6,.2,0xe5dfd3,inside);
-  cube(-2,1,1,2,1,2,0x6a4836,inside);
-  cube(2,1,-1,2,1,2,0x6a4836,inside);
-  inside.visible=false;
-
-  houses.push({x,z,side,outside,inside});
  }
+ group.position.set(x,0,z);
+ scene.add(group);
+ buildings.push(group);
+}
+for(let z=-300;z<330;z+=22){
+ building(-19,z);
+ building(19,z);
+ building(-83,z);
+ building(83,z);
 }
 
-// Personages
-function person(color){
- const g=new THREE.Group();
- const shirt=new THREE.Mesh(
-  new THREE.CapsuleGeometry(.43,.85,4,8),mat(color)
- );
- shirt.position.y=1.15;
- shirt.castShadow=true;
- g.add(shirt);
+// MENSELIJK PERSONAGE
+function makePerson(color){
+ const person=new THREE.Group();
+ const shirt=material(color);
+ const skin=material(0xd9a77f);
+ const pants=material(0x252b39);
 
- const head=new THREE.Mesh(
-  new THREE.SphereGeometry(.3,16,12),mat(0xe4b48d)
- );
- head.position.y=2.05;
- g.add(head);
- return g;
+ const body=new THREE.Mesh(new THREE.CapsuleGeometry(.38,.75,4,8),shirt);
+ body.position.y=1.25;
+ person.add(body);
+
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.28,16,12),skin);
+ head.position.y=2;
+ person.add(head);
+
+ const leg1=new THREE.Mesh(new THREE.BoxGeometry(.22,.75,.25),pants);
+ leg1.position.set(-.18,.48,0);
+ person.add(leg1);
+
+ const leg2=leg1.clone();
+ leg2.position.x=.18;
+ person.add(leg2);
+
+ const arm1=new THREE.Mesh(new THREE.BoxGeometry(.2,.7,.22),shirt);
+ arm1.position.set(-.48,1.3,0);
+ person.add(arm1);
+
+ const arm2=arm1.clone();
+ arm2.position.x=.48;
+ person.add(arm2);
+
+ return person;
 }
 
-const player=person(0x244bd4);
+const player=makePerson(0x2545bd);
+player.position.set(0,0,8);
 scene.add(player);
-player.position.set(0,0,0);
 
-// Auto's
+// AUTO'S
 const cars=[];
-for(let i=0;i<5;i++){
+function makeCar(x,z,color){
  const car=new THREE.Group();
- cube(0,.8,0,2,1,4,i%2?0xc52c2c:0xeeeeee,car);
- cube(0,1.55,-.2,1.6,.7,1.8,0x83c7df,car);
+ const paint=material(color);
+ const glass=material(0x8db8c9);
+ const body=new THREE.Mesh(new THREE.BoxGeometry(2.3,.75,4.2),paint);
+ body.position.y=.75;
+ car.add(body);
 
- for(const x of [-1,1]){
-  for(const z of [-1.3,1.3]){
+ const roof=new THREE.Mesh(new THREE.BoxGeometry(1.7,.8,2.1),glass);
+ roof.position.set(0,1.45,-.15);
+ car.add(roof);
+
+ for(const side of [-1,1]){
+  for(const front of [-1,1]){
    const wheel=new THREE.Mesh(
-    new THREE.CylinderGeometry(.38,.38,.22,16),
-    mat(0x171717)
+    new THREE.CylinderGeometry(.42,.42,.25,16),
+    material(0x171717)
    );
    wheel.rotation.z=Math.PI/2;
-   wheel.position.set(x,.4,z);
+   wheel.position.set(side*1.12,.42,front*1.35);
    car.add(wheel);
   }
  }
-
- car.position.set(i%2?5:-5,0,-15-i*25);
+ car.position.set(x,0,z);
  scene.add(car);
  cars.push(car);
 }
+makeCar(-5,-20,0xc52c2c);
+makeCar(5,-48,0x2456a6);
+makeCar(-5,-85,0xdddddd);
+makeCar(5,-125,0x222222);
+makeCar(-5,-170,0xd6aa22);
+makeCar(5,-215,0x26965b);
 
-// Bots
+// BOTS
 const bots=[];
-for(let i=0;i<8;i++){
- const bot=person(i%2?0xd33b3b:0x254dcc);
- bot.position.set((i%2?1:-1)*(5+Math.random()*5),0,-20-i*9);
+for(let i=0;i<10;i++){
+ const bot=makePerson(i%2===0?0xc52d2d:0x2456bd);
+ bot.position.set((Math.random()-.5)*12,0,-15-Math.random()*100);
  scene.add(bot);
- bots.push({mesh:bot,team:i%2?"rood":"blauw"});
+ bots.push(bot);
 }
 
+// BESTURING
+const keys={};
 let started=false;
 let yaw=0;
-let driving=null;
-let insideHouse=null;
-let speed=0;
-const keys={};
+let inCar=null;
+let interior=false;
+let kickTime=0;
 
-const message=document.getElementById("message");
+addEventListener('keydown',e=>{
+ const key=e.key.toLowerCase();
+ keys[key]=true;
+ if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(key))e.preventDefault();
+});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 
-function say(t){
- message.textContent=t;
- clearTimeout(say.timer);
- say.timer=setTimeout(()=>message.textContent="",2200);
-}
-
-document.getElementById("startBtn").onclick=()=>{
+document.getElementById('startBtn').addEventListener('click',()=>{
  started=true;
- document.getElementById("startScreen").style.display="none";
- document.getElementById("hud").style.display="block";
- say("Veel plezier in SHADOW STRIKE!");
-};
+ document.getElementById('startScreen').style.display='none';
+ document.getElementById('hud').style.display='block';
+ document.getElementById('help').style.display='block';
+ showMessage('Veel plezier met SHADOW STRIKE!');
+});
 
-addEventListener("keydown",e=>{
- const k=e.key.toLowerCase();
- keys[k]=true;
-
- if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(k)){
-  e.preventDefault();
+renderer.domElement.addEventListener('click',()=>{
+ if(started && document.pointerLockElement!==renderer.domElement){
+  renderer.domElement.requestPointerLock?.();
  }
-
- if(!started||e.repeat)return;
- if(k==="e")interact();
- if(k==="f")kick();
 });
-
-addEventListener("keyup",e=>{
- keys[e.key.toLowerCase()]=false;
-});
-
-renderer.domElement.addEventListener("click",()=>{
- if(started)renderer.domElement.requestPointerLock();
-});
-
-addEventListener("mousemove",e=>{
- if(started&&document.pointerLockElement===renderer.domElement){
+addEventListener('mousemove',e=>{
+ if(document.pointerLockElement===renderer.domElement){
   yaw-=e.movementX*.002;
  }
 });
 
-// Auto's en huizen gebruiken
-function interact(){
- if(driving){
-  player.position.copy(driving.position);
+function showMessage(text){
+ const box=document.getElementById('message');
+ box.textContent=text;
+ box.style.display='block';
+ clearTimeout(showMessage.timer);
+ showMessage.timer=setTimeout(()=>box.style.display='none',2200);
+}
+
+function nearestCar(){
+ let closest=null;
+ let distance=6;
+ for(const car of cars){
+  const d=car.position.distanceTo(player.position);
+  if(d<distance){distance=d;closest=car;}
+ }
+ return closest;
+}
+
+function useCar(){
+ if(inCar){
+  player.position.copy(inCar.position);
   player.position.x+=3;
-  driving=null;
-  speed=0;
-  say("Je bent uitgestapt.");
+  inCar=null;
+  showMessage('Je bent uitgestapt');
   return;
  }
-
- if(insideHouse){
-  insideHouse.outside.visible=true;
-  insideHouse.inside.visible=false;
-  player.position.set(insideHouse.x,0,insideHouse.z+9);
-  insideHouse=null;
-  say("Je bent naar buiten gegaan.");
-  return;
- }
-
- let nearestCar=null;
- let dist=5;
-
- for(const c of cars){
-  const d=player.position.distanceTo(c.position);
-  if(d<dist){dist=d;nearestCar=c;}
- }
-
- if(nearestCar){
-  driving=nearestCar;
-  say("Je rijdt nu in de auto!");
-  return;
- }
-
- let nearestHouse=null;
-
- for(const h of houses){
-  const d=Math.hypot(
-   player.position.x-h.x,
-   player.position.z-(h.z+7)
-  );
-  if(d<5)nearestHouse=h;
- }
-
- if(nearestHouse){
-  insideHouse=nearestHouse;
-  nearestHouse.outside.visible=false;
-  nearestHouse.inside.visible=true;
-  player.position.set(0,0,0);
-  say("Je bent binnen. Druk E om terug te gaan.");
+ const car=nearestCar();
+ if(car){
+  inCar=car;
+  showMessage('Je bent ingestapt! Gebruik de pijltjes om te rijden.');
  }else{
-  say("Geen auto of huis dichtbij.");
+  showMessage('Geen auto dichtbij. Zoek een auto!');
  }
 }
 
-// Kungfu-schop
-function kick(){
- if(driving||insideHouse)return;
-
- let hit=false;
-
- for(const b of bots){
-  if(player.position.distanceTo(b.mesh.position)<3.2){
-   b.mesh.position.set(
-    (Math.random()>.5?1:-1)*8,
-    0,
-    -80-Math.random()*100
-   );
-   hit=true;
+function kungfu(){
+ if(inCar)return;
+ kickTime=.35;
+ for(const bot of bots){
+  if(bot.position.distanceTo(player.position)<4){
+   const away=bot.position.clone().sub(player.position);
+   away.y=0;
+   if(away.lengthSq()>0)away.normalize();
+   bot.position.addScaledVector(away,7);
+   showMessage('Kungfu-trap!');
+   return;
   }
  }
-
- say(hit?"Raak!":"Kungfu-schop!");
+ showMessage('Geen tegenstander dichtbij!');
 }
 
+addEventListener('keydown',e=>{
+ if(!started||e.repeat)return;
+ if(e.key.toLowerCase()==='e')useCar();
+ if(e.key.toLowerCase()==='f')kungfu();
+});
+
+// CAMERA EN SPEL
 const clock=new THREE.Clock();
+const forward=new THREE.Vector3();
+const right=new THREE.Vector3();
 
 function animate(){
  requestAnimationFrame(animate);
  const dt=Math.min(clock.getDelta(),.05);
 
  if(started){
+  if(inCar){
+   if(keys.w||keys.arrowup)inCar.position.z-=15*dt;
+   if(keys.s||keys.arrowdown)inCar.position.z+=10*dt;
+   if(keys.a||keys.arrowleft)inCar.rotation.y+=2*dt;
+   if(keys.d||keys.arrowright)inCar.rotation.y-=2*dt;
+   player.position.copy(inCar.position);
+  }else{
+   const speed=(keys.shift?.20:.11);
+   forward.set(-Math.sin(yaw),0,-Math.cos(yaw));
+   right.set(Math.cos(yaw),0,-Math.sin(yaw));
 
-  if(driving){
-   if(keys.w||keys.arrowup)speed=Math.min(speed+.09,.65);
-   else if(keys.s||keys.arrowdown)speed=Math.max(speed-.09,-.3);
-   else speed*=.96;
+   if(keys.w||keys.arrowup)player.position.addScaledVector(forward,speed);
+   if(keys.s||keys.arrowdown)player.position.addScaledVector(forward,-speed);
+   if(keys.a||keys.arrowleft)player.position.addScaledVector(right,-speed);
+   if(keys.d||keys.arrowright)player.position.addScaledVector(right,speed);
 
-   if(keys.a||keys.arrowleft)driving.rotation.y+=.035;
-   if(keys.d||keys.arrowright)driving.rotation.y-=.035;
-
-   driving.position.x-=Math.sin(driving.rotation.y)*speed;
-   driving.position.z-=Math.cos(driving.rotation.y)*speed;
-   player.position.copy(driving.position);
-
-  }else if(!insideHouse){
-
-   const move=(keys.shift?.19:.105);
-
-   const forward=new THREE.Vector3(
-    -Math.sin(yaw),0,-Math.cos(yaw)
-   );
-
-   const right=new THREE.Vector3(
-    Math.cos(yaw),0,-Math.sin(yaw)
-   );
-
-   if(keys.w||keys.arrowup)
-    player.position.addScaledVector(forward,move);
-
-   if(keys.s||keys.arrowdown)
-    player.position.addScaledVector(forward,-move);
-
-   if(keys.a||keys.arrowleft)
-    player.position.addScaledVector(right,-move);
-
-   if(keys.d||keys.arrowright)
-    player.position.addScaledVector(right,move);
-
-   player.position.x=THREE.MathUtils.clamp(player.position.x,-35,35);
    player.rotation.y=yaw;
   }
 
-  // Bots volgen de speler
-  for(const b of bots){
-   if(!insideHouse&&!driving){
-    const dx=player.position.x-b.mesh.position.x;
-    const dz=player.position.z-b.mesh.position.z;
-    const d=Math.hypot(dx,dz);
+  if(kickTime>0)kickTime-=dt;
 
-    if(d>2&&d<30){
-     b.mesh.position.x+=dx/d*.018;
-     b.mesh.position.z+=dz/d*.018;
-     b.mesh.rotation.y=Math.atan2(-dx,-dz);
-    }
+  // BOTS BEWEGEN
+  for(const bot of bots){
+   const distance=bot.position.distanceTo(player.position);
+   if(distance>4 && distance<45){
+    const direction=player.position.clone().sub(bot.position);
+    direction.y=0;
+    direction.normalize();
+    bot.position.addScaledVector(direction,dt*.8);
+    bot.rotation.y=Math.atan2(-direction.x,-direction.z);
    }
   }
 
-  const target=player.position.clone().add(
-   new THREE.Vector3(Math.sin(yaw)*8,5,Math.cos(yaw)*8)
+  // CAMERA ACHTER HET PERSONAGE
+  const cameraOffset=new THREE.Vector3(
+   Math.sin(yaw)*9,
+   5,
+   Math.cos(yaw)*9
   );
-
-  camera.position.lerp(target,.12);
-
-  const look=player.position.clone();
-  look.y+=1.3;
-  camera.lookAt(look);
+  const cameraTarget=player.position.clone().add(cameraOffset);
+  camera.position.lerp(cameraTarget,.12);
+  camera.lookAt(
+   player.position.x,
+   player.position.y+1.3,
+   player.position.z
+  );
  }
 
  renderer.render(scene,camera);
 }
+animate();
 
-addEventListener("resize",()=>{
+addEventListener('resize',()=>{
  camera.aspect=innerWidth/innerHeight;
  camera.updateProjectionMatrix();
  renderer.setSize(innerWidth,innerHeight);
 });
-
-animate();
-</script>
-</body>
-</html>
-<!DOCTYPE html>
-<html lang="nl">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SHADOW STRIKE</title>
-
-<style>
-body {
-    margin: 0;
-    overflow: hidden;
-    background: #111;
-    font-family: Arial, sans-serif;
-    color: white;
-}
-
-#startScreen {
-    position: fixed;
-    inset: 0;
-    background: linear-gradient(135deg, #080b18, #26334c);
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    z-index: 10;
-    text-align: center;
-}
-
-h1 {
-    font-size: 55px;
-    color: #ff4545;
-    margin-bottom: 10px;
-}
-
-button {
-    background: #e83232;
-    color: white;
-    border: 0;
-    padding: 18px 55px;
-    font-size: 22px;
-    border-radius: 10px;
-    cursor: pointer;
-    margin-top: 20px;
-}
-
-button:hover {
-    background: #ff5555;
-}
-
-#credits {
-    position: fixed;
-    bottom: 20px;
-    text-align: center;
-    width: 100%;
-    color: white;
-    font-size: 15px;
-}
-
-#info {
-    position: fixed;
-    top: 12px;
-    left: 12px;
-    display: none;
-    background: #0009;
-    padding: 12px;
-    border-radius: 8px;
-    z-index: 2;
-}
-</style>
-</head>
-
-<body>
-
-<div id="startScreen">
-    <h1>SHADOW STRIKE</h1>
-    <p>Welkom in de stad!</p>
-    <button id="startBtn">START GAME</button>
-    <div id="credits">
-        Jill heeft dit gemaakt<br>
-        Codes gemaakt door Aaryan
-    </div>
-</div>
-
-<div id="info">
-    WASD = bewegen<br>
-    SHIFT = rennen<br>
-    Muis = camera draaien
-</div>
-
-<script type="module">
-import * as THREE from
-"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
-
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x87b9dc);
-scene.fog = new THREE.Fog(0x87b9dc, 40, 180);
-
-const camera = new THREE.PerspectiveCamera(
-    70, window.innerWidth / window.innerHeight, 0.1, 500
-);
-
-const renderer = new THREE.WebGLRenderer({antialias:true});
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.shadowMap.enabled = true;
-document.body.appendChild(renderer.domElement);
-
-scene.add(new THREE.HemisphereLight(0xffffff, 0x526044, 2));
-
-const sun = new THREE.DirectionalLight(0xffffff, 2);
-sun.position.set(20, 40, 20);
-sun.castShadow = true;
-scene.add(sun);
-
-function block(x,y,z,w,h,d,color) {
-    const mesh = new THREE.Mesh(
-        new THREE.BoxGeometry(w,h,d),
-        new THREE.MeshStandardMaterial({color})
-    );
-    mesh.position.set(x,y,z);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    scene.add(mesh);
-    return mesh;
-}
-
-// Grond
-block(0,-0.5,0,500,1,500,0x47834b);
-
-// Weg
-block(0,0.02,0,14,0.1,500,0x303238);
-
-// Wegstrepen
-for(let z=-240; z<250; z+=12) {
-    block(0,0.09,z,0.25,0.04,5,0xffffff);
-}
-
-// Huizen langs de straat
-const houseColors = [0xc7a27b,0xd5d0bd,0x9dabb5,0xb7a0a0];
-
-for(let z=-180; z<180; z+=18) {
-    for(let side of [-1,1]) {
-        const x = side*17;
-        const color = houseColors[
-            Math.floor(Math.random()*houseColors.length)
-        ];
-
-        block(x,3,z,12,6,12,color);
-        block(x,6.5,z,13,1,13,0x49434a);
-
-        // Ramen
-        block(x-side*3,3.8,z+6.08,2,2,0x8ed4e8);
-        block(x+side*3,3.8,z+6.08,2,2,0x8ed4e8);
-
-        // Deur
-        block(x,1.3,z+6.12,1.5,2.6,0x56372b);
-    }
-}
-
-// Speler
-const player = new THREE.Group();
-
-const body = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.55,1.1,4,8),
-    new THREE.MeshStandardMaterial({color:0x263cbb})
-);
-body.position.y = 1.1;
-body.castShadow = true;
-player.add(body);
-
-const head = new THREE.Mesh(
-    new THREE.SphereGeometry(0.38,16,16),
-    new THREE.MeshStandardMaterial({color:0xe5b58c})
-);
-head.position.y = 2.15;
-player.add(head);
-
-player.position.set(0,0,0);
-scene.add(player);
-
-camera.position.set(0,5,9);
-
-let started = false;
-let yaw = 0;
-const keys = {};
-
-document.getElementById("startBtn").addEventListener("click", () => {
-    document.getElementById("startScreen").style.display = "none";
-    document.getElementById("info").style.display = "block";
-    started = true;
-});
-
-window.addEventListener("keydown", (e) => {
-    keys[e.key.toLowerCase()] = true;
-});
-
-window.addEventListener("keyup", (e) => {
-    keys[e.key.toLowerCase()] = false;
-});
-
-window.addEventListener("mousemove", (e) => {
-    if(started && document.pointerLockElement === renderer.domElement) {
-        yaw -= e.movementX * 0.002;
-    }
-});
-
-renderer.domElement.addEventListener("click", () => {
-    if(started) renderer.domElement.requestPointerLock();
-});
-
-function animate() {
-    requestAnimationFrame(animate);
-
-    if(started) {
-        const speed = keys["shift"] ? 0.18 : 0.09;
-
-        const forward = new THREE.Vector3(
-            -Math.sin(yaw), 0, -Math.cos(yaw)
-        );
-
-        const right = new THREE.Vector3(
-            Math.cos(yaw), 0, -Math.sin(yaw)
-        );
-
-        if(keys["w"]) player.position.addScaledVector(forward,speed);
-        if(keys["s"]) player.position.addScaledVector(forward,-speed);
-        if(keys["a"]) player.position.addScaledVector(right,-speed);
-        if(keys["d"]) player.position.addScaledVector(right,speed);
-
-        player.rotation.y = yaw;
-
-        const target = player.position.clone().add(
-            new THREE.Vector3(Math.sin(yaw)*7,4,Math.cos(yaw)*7)
-        );
-
-        camera.position.lerp(target,0.12);
-
-        const lookAt = player.position.clone();
-        lookAt.y += 1.5;
-        camera.lookAt(lookAt);
-    }
-
-    renderer.render(scene,camera);
-}
-
-window.addEventListener("resize", () => {
-    camera.aspect = window.innerWidth/window.innerHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth,window.innerHeight);
-});
-
-animate();
 </script>
 </body>
 </html>
